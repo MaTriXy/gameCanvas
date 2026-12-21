@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Canvas</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='3' width='11' height='11' rx='3' fill='%237c9cff'/><rect x='18' y='18' width='11' height='11' rx='3' fill='%23c084fc'/><path d='M14 8.5h4a3 3 0 0 1 3 3V18' stroke='%23e6e8eb' stroke-width='2' fill='none'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div id="viewport">
+  <div id="world">
+    <svg id="edges"><defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker>
+    </defs><g id="edge-g"></g></svg>
+    <div id="nodes"></div>
+  </div>
+  <div id="box" hidden></div>
+  <div id="empty" hidden>
+    <div class="empty-title">Your game canvas is empty</div>
+    <div>Double-click anywhere to add a note · drop images, video, audio or docs · paste a screenshot</div>
+    <div class="dim">The AI agent reads everything here and adds its builds, questions and notes back.</div>
+  </div>
+</div>
+
+<header id="topbar">
+  <div class="brand">
+    <span class="logo"></span>
+    <input id="title" spellcheck="false" title="Canvas title">
+  </div>
+  <div class="tools">
+    <button data-add="note" title="Note (N)"><i class="ic-note"></i>Note</button>
+    <button data-add="task" title="Task"><i class="ic-task"></i>Task</button>
+    <button data-add="build" title="Game build / playable"><i class="ic-play"></i>Build</button>
+    <button data-add="frame" title="Frame (group area)"><i class="ic-frame"></i>Frame</button>
+    <button id="attach-btn" title="Attach images, video, audio, documents"><i class="ic-clip"></i>Attach</button>
+    <input type="file" id="attach-input" multiple hidden>
+  </div>
+  <div class="right">
+    <button id="inbox" hidden title="Jump to the next thing the agent wrote"><i class="ic-chat"></i><span class="txt"></span></button>
+    <div id="agent-status" title="Has the agent seen your latest changes?"><span class="dot"></span><span class="txt">agent</span></div>
+    <button id="files-btn" title="Save / load canvas JSON (Ctrl+S)"><i class="ic-save"></i>Save / Load</button>
+    <button id="send-btn" class="primary" title="Tell the agent to look at the canvas now"><i class="ic-send"></i>Send to agent</button>
+  </div>
+</header>
+
+<div id="zoombar">
+  <button id="zoom-out" title="Zoom out">−</button>
+  <span id="zoom-pct">100%</span>
+  <button id="zoom-in" title="Zoom in">+</button>
+  <button id="fit" title="Fit everything (F)">Fit</button>
+  <button id="help-btn" title="Shortcuts (?)">?</button>
+  <span id="conn" class="conn" title="Connection to the local server"></span>
+</div>
+
+<aside id="panel" hidden></aside>
+
+<div id="pop-files" class="pop" hidden>
+  <div class="pop-h">Save &amp; load</div>
+  <p class="dim">Saves are JSON snapshots in <code id="saves-path">gamecanvas/saves/</code>. Images and files stay in <code>gamecanvas/assets/</code> in this project.</p>
+  <div class="row"><input id="save-name" placeholder="snapshot name, e.g. v2-before-boss"><button id="save-go" class="primary">Save</button></div>
+  <div id="saves-list"></div>
+  <div class="row split">
+    <button id="export-btn">Download canvas.json</button>
+    <button id="import-btn">Import JSON…</button>
+    <input type="file" id="import-input" accept=".json,application/json" hidden>
+  </div>
+</div>
+
+<div id="pop-send" class="pop" hidden>
+  <div class="pop-h">Send to agent</div>
+  <p class="dim">Your changes go to a listening agent by themselves after a short pause. This sends them right now, with a message if you like.</p>
+  <textarea id="send-text" rows="3" placeholder="e.g. made the hero sketch, check the comments on Build v3"></textarea>
+  <div class="row end"><button id="send-go" class="primary">Send</button></div>
+</div>
+
+<div id="pop-help" class="pop" hidden>
+  <div class="pop-h">How it works</div>
+  <table class="keys">
+    <tr><td>Double-click empty space</td><td>new note</td></tr>
+    <tr><td>Drag empty space</td><td>pan · <b>Wheel</b> zoom</td></tr>
+    <tr><td>Shift + drag</td><td>select many</td></tr>
+    <tr><td>Drag the ● on a node’s edge</td><td>connect to another node</td></tr>
+    <tr><td>Drop / paste files</td><td>images, video, audio, PDF, text…</td></tr>
+    <tr><td>Click an image · double-click it</td><td>bigger in the side panel · full screen</td></tr>
+    <tr><td>Double-click title / text</td><td>edit in place</td></tr>
+    <tr><td>Del · Ctrl+Z</td><td>delete · undo delete</td></tr>
+    <tr><td>Anything you add or change</td><td>goes to the agent by itself</td></tr>
+    <tr><td>F · N · Esc</td><td>fit · note · deselect</td></tr>
+    <tr><td>Ctrl+S</td><td>save snapshot</td></tr>
+  </table>
+  <p class="dim"><b>Branches:</b> select a node and press “Start branch here” to give a line of work a name and a purpose. Everything connected after it carries that label.</p>
+</div>
+
+<div id="replies" aria-live="polite"></div>
+<div id="toasts"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
