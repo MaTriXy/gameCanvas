@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+const GCLayout = createRequire(import.meta.url)('./public/layout.js');
 import { Store, findDataDir, DATA_DIRNAME, fileKind, NODE_TYPES } from './store.mjs';
 
 const HELP = `Game Canvas CLI   (node canvas.mjs <command> ... [--dir <project>])
@@ -39,6 +41,7 @@ WRITE (author = agent)
   link <fromId> <toId> [--label L]      unlink <edgeId>
   delete <id>
   focus <id>                  pan the user's browser to a node
+  arrange [--only id,id,...]  tidy the layout: reads left to right, branches below (only when the user asks)
   ops '<json array>' | ops @file.json   batch raw ops
 
 SAVE / LOAD (snapshots in gamecanvas/saves/, assets stay in gamecanvas/assets/)
@@ -477,6 +480,26 @@ switch (cmd) {
   }
   case 'unlink': { await applyOps([{ op: 'unlink', id: pos[0] }]); console.log('ok'); break; }
   case 'delete': { need(pos[0]); await applyOps([{ op: 'delete', id: pos[0] }]); console.log('deleted ' + pos[0]); break; }
+  case 'arrange': {
+    const sizeOf = (n) => ({ w: n.w || 260, h: estH(n) });
+    const { frames, free } = GCLayout.arrangeable(S().nodes, sizeOf);
+    const only = flags.only ? new Set(String(flags.only).split(',')) : null;
+    const picked = only ? free.filter((n) => only.has(n.id)) : free;
+    if (picked.length < 2) die('Nothing to arrange.');
+    const items = picked.map((n) => ({ id: n.id, x: n.x, y: n.y, ...sizeOf(n), branch: n.branch || '', type: n.type,
+      top: n.branch ? 64 + Math.ceil(String(n.purpose || '').length / 48) * 17 : 0 }));
+    const pos = GCLayout.arrange(items, S().edges);
+    if (frames.length) {
+      const fy = Math.max(...frames.map((f) => f.y + (f.h || 420))), fx0 = Math.min(...frames.map((f) => f.x)), fx1 = Math.max(...frames.map((f) => f.x + (f.w || 640)));
+      const ay = Math.min(...items.map((i) => pos.get(i.id).y - i.top)), ax0 = Math.min(...items.map((i) => pos.get(i.id).x)), ax1 = Math.max(...items.map((i) => pos.get(i.id).x + i.w));
+      const fy0 = Math.min(...frames.map((f) => f.y));
+      if (ax0 < fx1 && ax1 > fx0 && ay < fy) for (const p of pos.values()) if (p.y >= fy0 - 400) p.y += fy + 150 - ay;
+    }
+    const ops = [...pos].filter(([id, p]) => { const n = byId(id); return n.x !== p.x || n.y !== p.y; }).map(([id, p]) => ({ op: 'update', id, set: p }));
+    if (ops.length) await applyOps(ops);
+    console.log(`arranged ${ops.length} node${ops.length === 1 ? '' : 's'}`);
+    break;
+  }
   case 'focus': {
     need(pos[0]);
     const r = await post('/api/focus', { id: pos[0] });

@@ -57,6 +57,7 @@ The agent starts the canvas, gives you a local address such as `http://localhost
 | Play a build | Press **▶ Play here** on its node |
 | Name a branch | Select its first node, then **Start branch here** |
 | Group nodes | Add a **Frame**. Dragging it moves what's inside |
+| Tidy up | **Arrange** (bottom left, or **A**): builds read left to right, branches below. Select a few nodes first to arrange only those. Ctrl+Z undoes it |
 | Pan and zoom | Drag empty space, use the mouse wheel. **F** fits everything |
 | Select several | Shift + drag |
 | Delete, undo a delete | Del, Ctrl+Z |
@@ -109,7 +110,7 @@ SKILL.md            what the agent is told to do
 app/canvas.mjs      command line tool
 app/server.mjs      local server
 app/store.mjs       saving and loading
-app/public/         the canvas page
+app/public/         the canvas page (layout.js is the Arrange logic)
 ```
 
 Plain JavaScript, no dependencies and no build step.

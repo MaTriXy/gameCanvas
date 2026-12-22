@@ -96,6 +96,7 @@ Other things you put on the canvas:
 | Share a file (art, audio, design doc, video) | `GC attach <file> --title ... --after <id>` (copied into `gamecanvas/assets/`) |
 | Group an area (level, character, system) | `GC add frame --title "Level 1" --x .. --y .. --w 900 --h 600` |
 | Show the user something | `GC focus <id>` pans their browser to it |
+| Tidy the layout (only when the user asks) | `GC arrange`, or `GC arrange --only id1,id2,...`. The user has an **Arrange** button too |
 | Several changes at once | `GC ops '[{"op":"add","node":{...}},{"op":"link","from":"..","to":".."}]'` |
 
 ## 4. Branches: every line of work has a name and a purpose

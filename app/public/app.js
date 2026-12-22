@@ -711,7 +711,65 @@ function deleteSelected() {
 }
 function undo() {
   const u = undoStack.pop(); if (!u) return;
+  if (u.moves) {
+    const back = new Map(u.moves.filter(([i]) => byId(i)).map(([i, x, y]) => [i, { x, y }]));
+    animateNodes(back, () => send([...back].map(([id, p]) => ({ op: 'update', id, set: p }))));
+    return;
+  }
   send([...u.nodes.map((n) => ({ op: 'add', node: n })), ...u.edges.map((e) => ({ op: 'link', from: e.from, to: e.to, label: e.label, edgeId: e.id }))]);
+}
+
+// ---------------- arrange ----------------
+// room a node needs above it: its branch banner, the "name this branch" pill or the "new" badge
+function topRoom(n) {
+  const el = els.get(n.id); if (!el) return n.branch ? 80 : 0;
+  const b = el.querySelector('.branch-banner');
+  if (b) return b.offsetHeight + 14;
+  if (el.querySelector('.name-branch')) return 34;
+  return el.classList.contains('unread') ? 16 : 0;
+}
+function arrangeNodes() {
+  const sizeOf = (n) => { const r = rectOf(n); return { w: r.w, h: r.h }; };
+  const { frames, free } = GCLayout.arrangeable(state.nodes, sizeOf);
+  const picked = selected.size > 1 ? free.filter((n) => selected.has(n.id)) : free;
+  if (picked.length < 2) return toast(selected.size > 1 ? 'Select at least 2 nodes outside frames to arrange.' : 'Nothing to arrange yet.', 'user');
+  const items = picked.map((n) => ({ id: n.id, x: n.x, y: n.y, ...sizeOf(n), top: topRoom(n), branch: n.branch || '', type: n.type }));
+  const pos = GCLayout.arrange(items, state.edges);
+  // keep clear of frames: the arranged nodes go below them if they would overlap
+  if (frames.length) {
+    const box = (list) => list.reduce((b, r) => ({ x0: Math.min(b.x0, r.x), y0: Math.min(b.y0, r.y), x1: Math.max(b.x1, r.x + r.w), y1: Math.max(b.y1, r.y + r.h) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+    const a = box(items.map((i) => ({ ...pos.get(i.id), w: i.w, h: i.h, y: pos.get(i.id).y - i.top })));
+    const f = box(frames.map((n) => ({ x: n.x, y: n.y, w: n.w || 640, h: n.h || 420 })));
+    if (a.x0 < f.x1 && a.x1 > f.x0 && a.y0 < f.y1 && a.y1 > f.y0) for (const p of pos.values()) p.y += f.y1 + 150 - a.y0;
+  }
+  const moved = [...pos].filter(([id, p]) => { const n = byId(id); return n && (n.x !== p.x || n.y !== p.y); });
+  if (!moved.length) return toast('Already arranged.', 'user');
+  undoStack.push({ moves: moved.map(([id]) => { const n = byId(id); return [id, n.x, n.y]; }) });
+  animateNodes(new Map(moved), () => {
+    send(moved.map(([id, p]) => ({ op: 'update', id, set: { x: p.x, y: p.y } })));
+    if (selected.size <= 1) fitAll();
+    toast(`Arranged ${moved.length} node${moved.length > 1 ? 's' : ''} · Ctrl+Z to undo`, 'user');
+  });
+}
+// glide nodes to new positions, then call done
+function animateNodes(targets, done) {
+  const from = new Map([...targets.keys()].filter(byId).map((id) => [id, { x: byId(id).x, y: byId(id).y }]));
+  const ids = [...from.keys()];
+  drag = { kind: 'arrange', ids };   // so live updates don't fight the animation
+  const t0 = performance.now(), D = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420;
+  const step = (now) => {
+    const k = D ? Math.min(1, (now - t0) / D) : 1, e = 1 - Math.pow(1 - k, 3);
+    for (const id of ids) {
+      const n = byId(id), a = from.get(id), b = targets.get(id), el = els.get(id);
+      if (!n || !b) continue;
+      n.x = Math.round(a.x + (b.x - a.x) * e); n.y = Math.round(a.y + (b.y - a.y) * e);
+      if (el) { el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; }
+    }
+    renderEdges();
+    if (k < 1) requestAnimationFrame(step);
+    else { if (drag?.kind === 'arrange') drag = null; done(); }
+  };
+  requestAnimationFrame(step);
 }
 
 // ---------------- pointer interaction ----------------
@@ -726,6 +784,8 @@ addEventListener('pointerdown', (e) => { downOn = e.target.closest?.('.node')?.d
 }, true);
 viewport.addEventListener('pointerdown', (e) => {
   if (e.button === 2) return;
+  if (drag?.kind === 'arrange') return;
+  if (!e.target.closest('input,textarea,select,[contenteditable="true"],pre')) getSelection()?.removeAllRanges();
   closePops();
   const t = e.target;
   const nodeEl = t.closest('.node');
@@ -816,6 +876,23 @@ viewport.addEventListener('pointerup', (e) => {
     scheduleRender();
   }
 });
+// The browser can take the pointer away mid-drag (alt-tab, touch scroll, a native drag). Finish
+// the drag cleanly instead of leaving a node stuck to the mouse.
+function abortDrag() {
+  const d = drag; if (!d || d.kind === 'arrange') return;
+  drag = null;
+  viewport.classList.remove('panning');
+  $('#box').hidden = true;
+  $$('.drop-target').forEach((x) => x.classList.remove('drop-target'));
+  if (d.kind === 'move' && d.moved) { const ops = d.orig.filter(([i]) => byId(i)).map(([i]) => { const m = byId(i); return { op: 'update', id: i, set: { x: m.x, y: m.y } }; }); if (ops.length) send(ops); }
+  if (d.kind === 'resize') { const n = byId(d.id); if (n) send({ op: 'update', id: n.id, set: n.type === 'frame' ? { w: n.w, h: n.h } : { w: n.w } }); }
+  renderEdges();
+}
+viewport.addEventListener('pointercancel', abortDrag);
+viewport.addEventListener('lostpointercapture', () => setTimeout(abortDrag, 0));   // after pointerup has had its turn
+viewport.addEventListener('dragstart', (e) => e.preventDefault());                 // no dragging of selected text or links
+viewport.addEventListener('selectstart', (e) => { if (!e.target.closest?.('input,textarea,[contenteditable="true"],pre')) e.preventDefault(); });
+
 viewport.addEventListener('dblclick', (e) => {
   // pointer capture can retarget the event to the viewport, so look up what is really under the mouse
   const hit = document.elementFromPoint(e.clientX, e.clientY) || e.target;
@@ -857,6 +934,7 @@ addEventListener('keydown', (e) => {
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); state.nodes.forEach((n) => selected.add(n.id)); scheduleRender(); }
   else if (e.key === 'f' || e.key === 'F') fitAll();
+  else if ((e.key === 'a' || e.key === 'A') && !e.ctrlKey && !e.metaKey) arrangeNodes();
   else if (e.key === 'n' || e.key === 'N') { const w = toWorld(mouse.x, mouse.y); const id = createNode('note', w); select(null); editText(id, true); }
   else if (e.key === '?') openPop('help');
   else if (e.key === '0') zoomAt(innerWidth / 2, innerHeight / 2, 1);
@@ -892,6 +970,7 @@ $('#title').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target
 $('#zoom-in').onclick = () => zoomAt(innerWidth / 2, innerHeight / 2, view.z * 1.2);
 $('#zoom-out').onclick = () => zoomAt(innerWidth / 2, innerHeight / 2, view.z / 1.2);
 $('#fit').onclick = () => fitAll();
+$('#arrange').onclick = () => arrangeNodes();
 $('#inbox').onclick = () => { const u = unreadItems()[0]; if (u) openNode(u.node); };
 $('#help-btn').onclick = () => openPop('help');
 $('#files-btn').onclick = () => openPop('files');

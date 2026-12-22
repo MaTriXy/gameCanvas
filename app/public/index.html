@@ -49,6 +49,7 @@
   <span id="zoom-pct">100%</span>
   <button id="zoom-in" title="Zoom in">+</button>
   <button id="fit" title="Fit everything (F)">Fit</button>
+  <button id="arrange" title="Arrange nodes so they read left to right (A). Arranges only the selection when several nodes are selected. Ctrl+Z undoes it."><i class="ic-arrange"></i>Arrange</button>
   <button id="help-btn" title="Shortcuts (?)">?</button>
   <span id="conn" class="conn" title="Connection to the local server"></span>
 </div>
@@ -87,6 +88,7 @@
     <tr><td>Del · Ctrl+Z</td><td>delete · undo delete</td></tr>
     <tr><td>Anything you add or change</td><td>goes to the agent by itself</td></tr>
     <tr><td>F · N · Esc</td><td>fit · note · deselect</td></tr>
+    <tr><td>A</td><td>arrange (the selection, or everything) · Ctrl+Z undoes it</td></tr>
     <tr><td>Ctrl+S</td><td>save snapshot</td></tr>
   </table>
   <p class="dim"><b>Branches:</b> select a node and press “Start branch here” to give a line of work a name and a purpose. Everything connected after it carries that label.</p>
@@ -94,6 +96,7 @@
 
 <div id="replies" aria-live="polite"></div>
 <div id="toasts"></div>
+<script src="/static/layout.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
